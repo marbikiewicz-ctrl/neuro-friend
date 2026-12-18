@@ -234,6 +234,16 @@ st.markdown(f"""
 # 2. STAŁA KONFIGURACJA RAG
 # ==========================================
 CHROMA_PERSIST_DIR = "./chroma_db_neuro_friend"
+CHROMA_ZIP = "./chroma_db_neuro_friend.zip"
+# Baza Chroma (pierwotnie ok. 79 MB), a GitHub ostrzega przy plikach powyżej 50 MB (limit 100 MB),
+# dlatego w repozytorium jest spakowana do ZIP (ok. 36 MB) i rozpakowywana przy pierwszym uruchomieniu.
+if (not os.path.exists(CHROMA_PERSIST_DIR) or not os.listdir(CHROMA_PERSIST_DIR)) and os.path.exists(CHROMA_ZIP):
+    try:
+        import zipfile
+        with zipfile.ZipFile(CHROMA_ZIP) as z:
+            z.extractall(".")
+    except Exception:
+        pass
 # Klucze API NIE są zapisane w kodzie. Odczyt: .streamlit/secrets.toml (lokalnie) lub Settings -> Secrets (Streamlit Cloud),
 # a jeśli ich brak - zmienne środowiskowe DEEPSEEK_API_KEY i OPENAI_API_KEY.
 def odczytaj_sekret(nazwa):
@@ -265,6 +275,7 @@ def load_rag_engine():
         return None
 
 retriever = load_rag_engine()
+st.sidebar.caption("📚 Baza wiedzy (RAG): aktywna" if retriever else "📚 Baza wiedzy (RAG): nieaktywna")
 
 # ==========================================
 # 3. FUNKCJA ZAPISU ROZMOWY DO PLIKU
