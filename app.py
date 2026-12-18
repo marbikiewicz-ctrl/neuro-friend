@@ -270,9 +270,41 @@ def load_rag_engine():
             persist_directory=CHROMA_PERSIST_DIR,
             embedding_function=embeddings
         )
+        dodaj_dokumenty_do_bazy(vectorstore)
         return vectorstore.as_retriever(search_kwargs={"k": 3})
     except Exception:
         return None
+
+RAG_DOCS_DIR = "./rag_dokumenty"
+
+def dodaj_dokumenty_do_bazy(vectorstore):
+    """Dodaje do bazy artykuły z folderu rag_dokumenty, których jeszcze w niej nie ma
+    (fragmenty 800 znaków, nakładka 100 - tak samo jak w pozostałej części bazy)."""
+    if not os.path.isdir(RAG_DOCS_DIR):
+        return
+    try:
+        import glob
+        from langchain_community.document_loaders import PyPDFLoader
+        from langchain_text_splitters import RecursiveCharacterTextSplitter
+        obecne = set()
+        for m in vectorstore.get(include=["metadatas"])["metadatas"]:
+            obecne.add(os.path.basename(str(m.get("source", "")).replace("\\", "/")))
+        splitter = RecursiveCharacterTextSplitter(chunk_size=800, chunk_overlap=100)
+        for sciezka in sorted(glob.glob(os.path.join(RAG_DOCS_DIR, "*.pdf"))):
+            nazwa = os.path.basename(sciezka)
+            if nazwa in obecne:
+                continue
+            fragmenty = splitter.split_documents(PyPDFLoader(sciezka).load())
+            ostatnia, nr, ids = None, 0, []
+            for f in fragmenty:
+                strona = f"{nazwa}:{f.metadata.get('page')}"
+                nr = nr + 1 if strona == ostatnia else 0
+                ostatnia = strona
+                ids.append(f"{strona}:{nr}")
+            for i in range(0, len(fragmenty), 100):
+                vectorstore.add_documents(fragmenty[i:i + 100], ids=ids[i:i + 100])
+    except Exception:
+        pass
 
 retriever = load_rag_engine()
 st.sidebar.caption("📚 Baza wiedzy (RAG): aktywna" if retriever else "📚 Baza wiedzy (RAG): nieaktywna")
